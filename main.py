@@ -2,6 +2,7 @@
 import os
 import telebot
 from dotenv import load_dotenv
+from agent import process_message
 
 load_dotenv()
 
@@ -12,14 +13,31 @@ bot = telebot.TeleBot(os.environ["BOT_TOKEN"])
 def start(message):
     bot.send_message(
         message.chat.id,
-        "Привет! Я бот-помощник общежития №2.\n"
-        "Задай мне вопрос об общежитии."
+        "👋 Привет! Я помощник общежития №2.\n\n"
+        "🌐 Интернет и Wi-Fi\n"
+        "🛠 Ремонт и неисправности\n"
+        "🧺 Стирка и бытовые вопросы\n"
+        "📋 Правила проживания\n\n"
+        "Задай свой вопрос!\n"
+        "Не отправляй личные данные и пароли."
     )
 
 
 @bot.message_handler(content_types=["text"])
 def handle_message(message):
-    bot.send_message(message.chat.id, "Твой вопрос получен.")
+    bot.send_chat_action(message.chat.id, "typing")
+
+    result = process_message(message.text)
+
+    print(
+        result["category"],
+        result["action"]
+    )
+
+    bot.send_message(
+        message.chat.id,
+        result["answer"]
+    )
 
 
 if __name__ == "__main__":
