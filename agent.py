@@ -115,8 +115,9 @@ def process_message(text):
                     return {
                         "category": category,
                         "action": "answer",
-                        "answer": item["answer"]
-                    }
+                        "answer": item["answer"],
+                        "id": item["id"]
+                        }
 
             action = "escalate"
 

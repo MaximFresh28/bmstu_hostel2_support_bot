@@ -1,6 +1,7 @@
 .venv/
 .env
 .env.*
+data/events.jsonl
 !.env.example
 __pycache__/
 *.py[cod]
