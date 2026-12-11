@@ -63,6 +63,13 @@ DEEPSEEK_API_KEY=ключ_api
 AI_MODEL=deepseek-flash
 ADMIN_IDS=123456789,987654321
 ```
+или просто прописать:
+
+```bash
+Copy-Item .env.example .env
+```
+
+и после копирования необходимо заполнить токен бота, API-ключ и ID админов.
 
 В ADMIN_IDS необходимо указать Telegram ID админов. Приведённые значения являются примерами.
 
