@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from agent import process_message
 from admin import register_admin_handlers, offer_admin, handle_pending
 from journal import log_event
+from report import register_report_handler
 from pathlib import Path
 from telebot import types
 from uuid import uuid4
@@ -14,6 +15,7 @@ load_dotenv()
 bot = telebot.TeleBot(os.environ["BOT_TOKEN"])
 
 register_admin_handlers(bot)
+register_report_handler(bot)
 
 SOURCES = Path(__file__).parent / "docs" / "sources"
 
