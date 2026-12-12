@@ -2,6 +2,7 @@
 .env
 .env.*
 data/events.jsonl
+data/events.csv
 !.env.example
 __pycache__/
 *.py[cod]
