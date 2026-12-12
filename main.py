@@ -7,6 +7,7 @@ from admin import register_admin_handlers, offer_admin, handle_pending
 from journal import log_event
 from pathlib import Path
 from telebot import types
+from uuid import uuid4
 
 load_dotenv()
 
@@ -61,11 +62,16 @@ def start(message):
     )
 
     
+
 @bot.message_handler(content_types=["text"], chat_types=["private"])
 def handle_message(message):
 
     if handle_pending(bot, message):
         return
+
+    case_id = uuid4().hex
+
+    log_event("unknown", "received", case_id)
 
     bot.send_chat_action(message.chat.id, "typing")
 
@@ -74,13 +80,16 @@ def handle_message(message):
     category = result["category"]
     action = result["action"]
 
+    if action != "fallback":
+        log_event(category, "classified", case_id)
+
     if action == "escalate":
-        log_event(category, "offer_admin")
-        offer_admin(bot, message.chat.id, category)
+        offer_admin(bot, message.chat.id, category, case_id)
+        log_event(category, "offer_admin", case_id)
         return
 
-    log_event(category, action)
     bot.send_message(message.chat.id, result["answer"])
+    log_event(category, action, case_id)
 
     if action == "answer" and result.get("id") in ROUTER_IDS:
         send_router_manual(message.chat.id)

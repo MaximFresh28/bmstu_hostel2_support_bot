@@ -18,11 +18,11 @@ def get_admins():
     }
 
 
-def offer_admin(bot, chat_id, category):
+def offer_admin(bot, chat_id, category, case_id):
     keyboard = types.InlineKeyboardMarkup()
     keyboard.add(types.InlineKeyboardButton(
         "✍️ Хочу написать",
-        callback_data=f"ask_admin:{category}"
+        callback_data=f"ask_admin:{category}:{case_id}"
     ))
 
     bot.send_message(
@@ -75,11 +75,15 @@ def handle_pending(bot, message):
             return False
 
         if len(message.text) > 1500:
-            bot.send_message(user_id, "Сократи обращение до 1500 символов.")
+            bot.send_message(
+                user_id,
+                "Сократи обращение до 1500 символов."
+            )
             return True
 
         pending.pop(user_id)
         category = state["category"]
+        case_id = state["case_id"]
         request_id = state.get("request_id")
         is_new = request_id is None
 
@@ -88,7 +92,8 @@ def handle_pending(bot, message):
 
             requests[request_id] = {
                 "user_id": user_id,
-                "category": category
+                "category": category,
+                "case_id": case_id
             }
 
         elif request_id not in requests:
@@ -102,8 +107,12 @@ def handle_pending(bot, message):
         if not sent and is_new:
             requests.pop(request_id, None)
 
+        if sent:
+            log_event(category, "escalate", case_id)
+        else:
+            log_event(category, "handoff_failed", case_id)
+
     if sent:
-        log_event(category, "escalate")
         bot.send_message(
             user_id,
             f"📩 Обращение #{request_id} передано админу.\n"
@@ -111,7 +120,6 @@ def handle_pending(bot, message):
             reply_markup=request_keyboard(request_id)
         )
     else:
-        log_event(category, "handoff_failed")
         bot.send_message(
             user_id,
             "Не удалось передать обращение."
@@ -138,7 +146,13 @@ def register_admin_handlers(bot):
         if call.message.chat.type != "private":
             return
 
-        category = call.data.split(":", 1)[1]
+        parts = call.data.split(":", 2)
+
+        if len(parts) != 3:
+            bot.send_message(call.message.chat.id, "Кнопка устарела.")
+            return
+
+        _, category, case_id = parts
 
         if category not in (
             "question", "technical", "repair",
@@ -148,7 +162,8 @@ def register_admin_handlers(bot):
 
         with lock:
             pending[call.from_user.id] = {
-                "category": category
+                "category": category,
+                "case_id": case_id
             }
 
         bot.send_message(
@@ -187,7 +202,10 @@ def register_admin_handlers(bot):
             request = requests.get(request_id)
 
             if request is None:
-                bot.reply_to(message, "Обращение не найдено или закрыто.")
+                bot.reply_to(
+                    message,
+                    "Обращение не найдено или закрыто."
+                )
                 return
 
             try:
@@ -201,8 +219,16 @@ def register_admin_handlers(bot):
                 bot.reply_to(message, "Не удалось отправить ответ.")
                 return
 
-        log_event(request["category"], "admin_reply")
-        bot.reply_to(message, "✅ Ответ отправлен. Обращение открыто.")
+            log_event(
+                request["category"],
+                "admin_reply",
+                request["case_id"]
+            )
+
+        bot.reply_to(
+            message,
+            "✅ Ответ отправлен. Обращение открыто."
+        )
 
     @bot.callback_query_handler(
         func=lambda call: bool(call.data) and call.data.startswith("continue:")
@@ -219,12 +245,16 @@ def register_admin_handlers(bot):
             request = requests.get(request_id)
 
             if request is None or request["user_id"] != call.from_user.id:
-                bot.send_message(call.message.chat.id, "Обращение недоступно.")
+                bot.send_message(
+                    call.message.chat.id,
+                    "Обращение недоступно."
+                )
                 return
 
             pending[call.from_user.id] = {
                 "category": request["category"],
-                "request_id": request_id
+                "request_id": request_id,
+                "case_id": request["case_id"]
             }
 
         bot.send_message(
@@ -248,7 +278,10 @@ def register_admin_handlers(bot):
             request = requests.get(request_id)
 
             if request is None or request["user_id"] != call.from_user.id:
-                bot.send_message(call.message.chat.id, "Обращение недоступно или уже закрыто.")
+                bot.send_message(
+                    call.message.chat.id,
+                    "Обращение недоступно или уже закрыто."
+                )
                 return
 
             requests.pop(request_id)
@@ -258,7 +291,11 @@ def register_admin_handlers(bot):
             if state.get("request_id") == request_id:
                 pending.pop(call.from_user.id, None)
 
-        log_event(request["category"], "closed")
+            log_event(
+                request["category"],
+                "closed",
+                request["case_id"]
+            )
 
         bot.send_message(
             call.message.chat.id,
